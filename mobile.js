@@ -146,3 +146,20 @@ refresh()
 const pending=historyList.find(v=>v.pending&&!v.reason)
 if(pending)inspect(pending)
 else if(historyList[0]?.reason)message(historyList[0].reason)
+
+// Route signed-in users to their own Space without routing any credentials via Render.
+const hubOwner=new URLSearchParams(location.hash.slice(1)).get('studio')
+const validOwner=name=>typeof name==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9-]{0,95}$/.test(name)
+const hubUrl=name=>'https://huggingface.co/spaces/'+name+'/OpenFrame'
+document.querySelector('.hero').insertAdjacentHTML('beforebegin','<section id="privateStudio"><strong>Private GPU studio</strong><p>Use your Hugging Face quota. Select the image in your private Space. This page won’t transfer uploads or prompts.</p><a id="privateLaunch" class="small" hidden>Open my private studio ↗</a><details id="privateSetup"><summary>Open a private OpenFrame Space</summary><form id="openSpace"><label>Hugging Face username<input id="hfOwner" type="text" autocomplete="off" placeholder="Username only" maxlength="96" pattern="[a-zA-Z0-9][a-zA-Z0-9\\-]*" required></label><button type="submit" class="small">Open on Hugging Face</button></form></details></section>')
+if(validOwner(hubOwner)){
+  $('privateLaunch').href=hubUrl(hubOwner)
+  $('privateLaunch').hidden=false
+  $('privateSetup').hidden=true
+}
+$('openSpace').onsubmit=e=>{
+  e.preventDefault()
+  const owner=$('hfOwner').value.trim()
+  if(validOwner(owner))location.assign(hubUrl(owner))
+}
+document.querySelector('.eyebrow').textContent='PUBLIC WORKER · SHARED QUOTA'

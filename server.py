@@ -87,7 +87,16 @@ async def run_job(job_id: str, image_path: Path, prompt: str):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "inference_configured": bool(COMFY and WORKFLOW_FILE.exists() and IMAGE_NODE_ID and TEXT_NODE_ID), "engine": "ComfyUI" if COMFY else None}
+    configured = bool(COMFY and WORKFLOW_FILE.exists() and IMAGE_NODE_ID and TEXT_NODE_ID)
+    missing = []
+    if not COMFY: missing.append("COMFYUI_URL is not set")
+    if not WORKFLOW_FILE.exists(): missing.append(f"Workflow file not found: {WORKFLOW_FILE.name}")
+    if not IMAGE_NODE_ID: missing.append("IMAGE_NODE_ID is not set")
+    if not TEXT_NODE_ID: missing.append("TEXT_NODE_ID is not set")
+    return {"ok": True, "inference_configured": configured,
+            "engine": "ComfyUI" if COMFY else None,
+            "message": "Video engine is ready." if configured else "Website is online; connect a ComfyUI video engine to generate videos.",
+            "missing_configuration": missing}
 
 @app.post("/api/generate")
 async def generate(image: UploadFile = File(...), prompt: str = Form(...)):

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: openframe-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: COMFYUI_URL
+        sync: false
+      - key: WORKFLOW_FILE
+        value: workflows/workflow_api.json
+      - key: IMAGE_NODE_ID
+        sync: false
+      - key: TEXT_NODE_ID
+        sync: false
+      - key: OUTPUT_NODE_ID
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*"

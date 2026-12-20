@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101116"><title>OpenFrame — Image to Video</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
+<body><main class="shell">
+<header><div class="brand"><span class="mark">O</span><div><b>OPENFRAME</b><small>IMAGE TO VIDEO STUDIO</small></div></div><span class="status" id="connection">Checking engine…</span></header>
+<section class="hero"><p class="eyebrow">YOUR CREATIVE WORKSPACE</p><h1>Bring a still image<br><em>into motion.</em></h1><p class="sub">Upload an image, describe the movement, and send it to your connected video engine.</p></section>
+<section class="panel">
+<div class="sectionhead"><div><span class="step">01</span><h2>Source image</h2></div><span class="muted">PNG · JPG · WEBP · 20 MB max</span></div>
+<label class="drop" id="drop"><input id="image" type="file" accept="image/png,image/jpeg,image/webp"><div id="uploadContent"><div class="uploadicon">＋</div><b>Choose an image</b><span>or drop it here</span></div><img id="preview" alt="Selected source image" hidden></label>
+<div class="sectionhead prompthead"><div><span class="step">02</span><h2>Motion prompt</h2></div><span class="muted" id="count">0 / 2000</span></div>
+<textarea id="prompt" maxlength="2000" placeholder="Describe the movement, camera behavior, lighting, and atmosphere…"></textarea>
+<div class="hint">Tip: describe motion and camera movement rather than repeating details already visible in the image.</div>
+<div class="consent"><input type="checkbox" id="consent"><label for="consent">I have the rights and consent needed to use this image. Any depicted person is an adult, and I will not create intimate imagery of someone without their explicit consent.</label></div>
+<button id="generate" disabled>Connect engine to generate <span>↗</span></button><p class="notice" id="message">Choose an image and write a prompt to begin.</p>
+</section>
+<section class="result panel" id="result" hidden><div class="sectionhead"><div><span class="step">03</span><h2>Your video</h2></div><span class="muted" id="jobstate">Processing</span></div><video id="video" controls playsinline></video><a id="download" class="download" download>Download video ↓</a></section>
+<footer>OPENFRAME <span>Independent model interface · Bring your own inference endpoint</span></footer>
+</main><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script><script src="app.js"></script></body></html>

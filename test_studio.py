@@ -2,7 +2,13 @@ from fastapi.testclient import TestClient
 from studio import app
 from pathlib import Path
 
-client=TestClient(app)
+import pytest,phone_auth,time
+client=TestClient(app,base_url="https://testserver")
+
+@pytest.fixture(autouse=True)
+def session(monkeypatch):
+    monkeypatch.setitem(phone_auth.sessions,"test-login",dict(until=time.time()+60,name="test",token="fixture"))
+    client.cookies.set(phone_auth.SID,"test-login")
 
 def test_page():
     assert client.get('/').status_code==200
@@ -27,3 +33,20 @@ def test_job_state(monkeypatch):
     monkeypatch.setitem(studio.jobs,'test',dict(status='failed',error='No video',expires=time.time()+1800,path=Path('/private')))
     data=client.get('/api/jobs/test').json()
     assert data['status']=='failed' and 'path' not in data and 0<data['remaining']<=1800
+
+def test_no_shared_access():
+    guest=TestClient(app)
+    for route in ['/api/jobs/one','/api/result/one']:
+        assert guest.get(route).status_code==401
+    for route in ['/api/test','/api/generate']:
+        assert guest.post(route).status_code==401
+    assert guest.get('/api/health').json()['signed_in'] is False
+    assert client.post('/api/test',headers={'Origin':'https://unrelated.invalid'}).status_code==403
+
+def test_login():
+    res=client.get('/auth/login',follow_redirects=False)
+    assert 'code_challenge_method=S256' in res.headers['location']
+    assert 'code_verifier' not in res.headers['location']
+    assert client.get('/auth/callback?state=invalid',follow_redirects=False).headers['location']=='/?login=expired'
+    assert client.post('/auth/logout',content='').status_code==200
+    assert client.get('/api/health').json()['signed_in'] is False

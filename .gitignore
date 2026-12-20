@@ -1,0 +1,6 @@
+.env*
+__pycache__/
+static/
+data/
+*.mp4
+.pytest_cache/

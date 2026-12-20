@@ -1,7 +1,5 @@
-# ComfyUI workflow setup
+# OpenFrame
 
-This folder intentionally does not ship model weights or a workflow tied to a specific third-party checkpoint.
+Mobile image-to-video studio with Wan 2.2 I2V 14B via a public ZeroGPU queue. Only non-sensitive, non-explicit input is supported here. Real people, minors and coercion are excluded. See [deployment notes](DEPLOYMENT.md).
 
-Export your own ComfyUI workflow using **Save (API Format)** and place it here as `workflow_api.json`. Configure the image, text, and output node IDs in `.env`.
-
-The adapter expects the image node to have `inputs.image` and the prompt node to have `inputs.text`. If your graph differs, modify `patch_workflow()` in `server.py`. Output discovery checks `videos`, `gifs`, and `images` fields in the ComfyUI history response.
+The original ComfyUI adapter is retained separately for reference. It is not exposed by the running service. The original page and stylesheet are reused by prepare.sh. Edit mobile.js and mobile.css for the live controls.

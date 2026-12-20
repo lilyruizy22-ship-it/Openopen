@@ -10,6 +10,8 @@ space="zerogpu-aoti/wan2-2-fp8da-aoti-faster"
 jobs={}
 lock=threading.Lock()
 last=0
+quota_until=0
+quota_error="Free GPU quota exhausted. No video was created. Try again after the provider resets its quota."
 Image.MAX_IMAGE_PIXELS=18000000
 
 @app.middleware("http")
@@ -22,6 +24,7 @@ async def headers(request:Request, call_next):
     return response
 
 def render(job,frame,prompt,seconds,steps):
+    global quota_until
     try:
         from gradio_client import Client,handle_file
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,7 +53,14 @@ def render(job,frame,prompt,seconds,steps):
     except Exception as exc:
         reason=str(exc).lower()
         message="The public Wan worker could not finish. Try later with a shorter clip."
-        if "quota" in reason or "gpu time limit" in reason: message="Free GPU quota exhausted. Try again after the provider resets it."
+        if "quota" in reason or "gpu time limit" in reason:
+            message=quota_error
+            wait=re.search(r"(?:retry|try again|reset)[^0-9]{0,30}(\d{1,2}):([0-5]\d):([0-5]\d)",reason)
+            if wait:
+                h,m,s=map(int,wait.groups())
+                quota_until=time.time()+min(86400,3600*h+60*m+s)
+            else:
+                quota_until=time.time()+60
         elif "rate limit" in reason or "429" in reason: message="The free worker is handling too many requests. Wait and retry later."
         elif "sign in" in reason or "login" in reason or "authenticat" in reason: message="The free worker requires Hugging Face authentication."
         elif isinstance(exc,TimeoutError): message="The GPU queue took over 10 minutes. Try again later."
@@ -63,7 +73,7 @@ def render(job,frame,prompt,seconds,steps):
 
 @app.get('/api/health')
 def health():
-    return {'model':'Wan 2.2 I2V 14B','space':space,'busy':lock.locked()}
+    return {'model':'Wan 2.2 I2V 14B','space':space,'busy':lock.locked(),'cooldown':max(0,int(quota_until-time.time()))}
 
 @app.post('/api/generate')
 async def generate(image:UploadFile,prompt:str=Form(...),consent:bool=Form(False),seconds:int=Form(2),steps:int=Form(4)):
@@ -71,7 +81,8 @@ async def generate(image:UploadFile,prompt:str=Form(...),consent:bool=Form(False
     prompt=unicodedata.normalize('NFKC',prompt).strip()
     if not consent or re.search(r'\b(child\w*|underage|teen\w*|minor[s]?|kid[s]?|schoolgirl|schoolboy|loli|shota|preteen|young|baby|toddler|rape\w*|forced|asleep|unconscious|drugged|non[ -]?consensual|deepfake\w*|face[ -]?swap|celebrity|real person|nude\w*|naked|nudity|porn\w*|undress\w*|sex|explicit|(?:[0-9]|1[0-7])[ -]?(?:yo|years? old))\b',prompt,re.I):
         raise HTTPException(400,"Use only authorized, non-explicit images and prompts. No real people, minors or coercion.")
-    if not 1<=len(prompt)<=2000 or seconds not in (2,3,4) or steps not in (4,6): raise HTTPException(400,"Check prompt, duration and steps.")
+    if not 1<=len(prompt)<=2000 or seconds not in (1,2,3,4) or steps not in (4,6): raise HTTPException(400,"Check prompt, duration and steps.")
+    if quota_until>time.time(): raise HTTPException(429,quota_error)
     raw=await image.read(20971521)
     if len(raw)>20971520: raise HTTPException(413,"20 MB maximum.")
     try:
@@ -99,8 +110,12 @@ threading.Thread(target=clean,daemon=True).start()
 
 @app.get('/api/jobs/{key}')
 def status(key:str):
-    if key not in jobs: raise HTTPException(404,"Job expired or server restarted.")
-    return {k:v for k,v in jobs[key].items() if k in ('status','error')}
+    if key not in jobs or jobs[key]['expires']<=time.time(): raise HTTPException(404,"Job expired or server restarted.")
+    job=jobs[key]
+    data={k:v for k,v in job.items() if k in ('status','error')}
+    if job['expires']!=float('inf'):
+        data['remaining']=max(0,int(job['expires']-time.time()))
+    return data
 
 @app.get('/api/result/{key}')
 def video(key:str, download:bool=False):
